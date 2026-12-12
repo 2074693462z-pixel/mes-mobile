@@ -201,7 +201,7 @@ textarea { min-height:40px; }
 .pwin .chip { padding:6px 12px; font-size:14px; }
 .pwin .chip.act { color:var(--main); border-color:var(--main); }
 .pwin .none { color:var(--sub); font-size:13px; }
-/* 模房的「物品」= 照片卡片：先拍照，再点一下类型，选库位（页面里的编号 / 名称 / 数量都不用写） */
+/* 模房的「物品」= 照片卡片：先拍照，再点一下类型，选库位，写数量（编号 / 名称都不用写） */
 .card.photo-first { display:flex; flex-direction:column; }
 .card.photo-first .ptiles { order:-1; justify-content:center; margin:2px 0 8px; }
 .card.photo-first #photoHint { order:-1; }
@@ -408,15 +408,16 @@ const TYPES = {
     { k: "状态", opts: ["正常", "损坏", "停用"], keep: true },
     { k: "备注", area: true },
   ]},
-  // 模房的物品 = 照片卡片：拍一张照片 + 类型 + 库位，不记数量，名字可以不写（电脑端用类型当名字）；导出时和端子、其他房间的物品共用「物品」表
+  // 模房的物品 = 照片卡片：拍一张照片 + 类型 + 库位，数量写在「初始库存」列（默认 1），名字可以不写（电脑端用类型当名字）；导出时和端子、其他房间的物品共用「物品」表
   card: { label: "物品", table: "物品", cardLike: true,
-    layout: ["类别", "库位", "备注", "物品名称", "越南文名称", "物品编号"],
+    layout: ["类别", "库位", "初始库存", "备注", "物品名称", "越南文名称", "物品编号"],
     fields: [
     { k: "物品编号", hidden: true },                                  // 留空，电脑端自动生成
     { k: "物品名称", more: true, hint: "不写就用类型" },
     { k: "越南文名称", more: true },
     { k: "类别", label: "类型", chips: CARD_CATEGORIES, req: true, keep: true },
     { k: "库位", place: "shelf", req: true, keep: true },
+    { k: "初始库存", label: "数量", type: "number", req: true, def: "1" },
     { k: "备注", area: true, hint: "选填" },
   ]},
   terminal: { label: "端子", table: "物品", noPhoto: true,     // 端子没有照片和条码：规格（端子料号）就是编号；和物品录进同一张表
@@ -1581,6 +1582,7 @@ async function save() {
   if (type === "fixture" && data["资产编号"] && !extra["资产编号照片"]) { toast("填了资产编号，请拍资产编号照片"); $("xbtn_资产编号照片").focus(); return; }
   if (!photo && photoNeeded()) { toast(type === "item" || def.cardLike ? "请先拍一张照片" : "这个型号还没有照片，请拍一张（同型号只需拍一张）"); $("shoot").focus(); return; }
   if ((type === "item" || type === "terminal") && !/^\d+$/.test(String(data["初始库存"]).trim())) { toast("初始库存必须是 0 或正整数"); $("f_初始库存").focus(); return; }
+  if (def.cardLike && !/^[1-9]\d*$/.test(String(data["初始库存"]).trim())) { toast("数量必须是 1 或更大的整数"); $("f_初始库存").focus(); return; }
   if (type === "fixture" && !data["治具编号"] && !confirm(T("没有扫治具条码，是不是忘记扫码了？点「取消」回去扫码；点「确定」表示这个治具确实没有条码，直接保存。"))) {
     $("f_治具编号").focus(); startScan("f_治具编号"); return;
   }
@@ -1943,7 +1945,7 @@ async function renderList() {
     const code = r.data[def.fields[0].k], serial = r.data["出厂编号"];
     const line2 = def.cardLike ? r.data["库位"] : (nameKeyOf(def) ? [code || "自动编号", serial ? "SN " + serial : ""] : [r.data["资产编号"], r.data["厂商"]]).filter(Boolean).join(" · ");
     const place = r.data["库位"] || r.data["位置"];
-    const line3 = def.cardLike ? r.data["备注"] : def.noPhoto ? [r.data["初始库存"] ? "× " + r.data["初始库存"] : "", place].filter(Boolean).join(" · ")
+    const line3 = def.cardLike ? [r.data["初始库存"] ? "× " + r.data["初始库存"] : "", r.data["备注"]].filter(Boolean).join(" · ") : def.noPhoto ? [r.data["初始库存"] ? "× " + r.data["初始库存"] : "", place].filter(Boolean).join(" · ")
       : [r.type === "fixture" ? "" : r.data["型号"] || r.data["规格"], T(r.data["类别"] || ""), place].filter(Boolean).join(" · ");
     const pic = recPhoto(r, recs);        // 同型号共用照片：没拍的用同型号那张，淡色显示
     let img = `<div class="ph"></div>`;
