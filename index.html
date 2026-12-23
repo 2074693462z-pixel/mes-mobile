@@ -441,7 +441,7 @@ const TYPES = {
     { k: "治具编号" },
     { k: "资产编号" },
     { k: "位置", place: "shelf", req: true, keep: true },
-    { k: "状态", opts: ["在库", "已出库", "维修中", "损坏", "停用", "报废"], def: "在库", keep: true },   // 默认在库，以手机为准（电脑端导入时写进去）；只有留空才按 MES
+    { k: "状态", opts: ["维修中", "损坏", "停用", "报废"], once: true },   // 只记坏的，正常留空；在库还是已出库由位置决定，不用填。once = 只说这一件，不带到下一件
     { k: "适用产品料号", parts: true, partsBox: true, more: true },    // 一个适用料号一格，点「＋」再加；导出时用空格连起来
     { k: "备注", area: true, more: true },
   ], extraPhotos: ["资产编号照片"] },
@@ -1617,7 +1617,7 @@ async function save() {
   if (!def.cardLike) try { localStorage.setItem("keepMode", mode); } catch {}
   for (const f of def.fields) {
     if (f.place) continue;
-    kept[type + f.k] = mode === "all" ? (UNIQUE.includes(f.k) || (def.noPhoto && f.k === "规格") ? undefined : data[f.k]) : (mode === "common" && f.keep ? data[f.k] : undefined);
+    kept[type + f.k] = mode === "all" ? (UNIQUE.includes(f.k) || f.once || (def.noPhoto && f.k === "规格") ? undefined : data[f.k]) : (mode === "common" && f.keep ? data[f.k] : undefined);
   }
   if (place) kept[type + "place"] = mode === "none" ? undefined : placeSnapshot;
   setPhoto(null); renderForm(); refreshCount(); refreshModelPhotos();
@@ -1914,7 +1914,7 @@ function copyRec(r) {
   for (const k of Object.keys(kept)) if (k.startsWith(type)) delete kept[k];
   for (const f of TYPES[type].fields) {
     if (f.place) kept[type + "place"] = parsePlace(r.data[f.k]);
-    else if (!UNIQUE.includes(f.k)) kept[type + f.k] = r.data[f.k];
+    else if (!UNIQUE.includes(f.k) && !f.once) kept[type + f.k] = r.data[f.k];
   }
   setPhoto(null);
   document.querySelector('#tabs [data-tab="new"]').click();
